@@ -143,7 +143,20 @@ class Bot:
             if bar is None:
                 continue
             a = self.assets[symbol]
-            close = int(bar["c"])
+            # Defensive bar validation: skip a bar whose close is missing,
+            # non-numeric, zero/negative, or more than 10x away from the
+            # previous close (a corrupt feed tick). On clean data this never
+            # fires, so the strategy's decisions are unchanged; without it a
+            # single bad bar would poison the close history and every
+            # lookback, stop and take-profit comparison built on it.
+            try:
+                close = int(bar.get("c"))
+            except (TypeError, ValueError):
+                continue
+            if close <= 0:
+                continue
+            if a.closes and (close > 10 * a.closes[-1] or close * 10 < a.closes[-1]):
+                continue
             a.closes.append(close)
             if len(a.closes) > MIN_HISTORY + 1:
                 a.closes.pop(0)
